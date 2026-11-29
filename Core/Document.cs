@@ -1118,9 +1118,6 @@ namespace FooEditEngine
             if (this.FireUpdateEvent == false)
                 throw new InvalidOperationException("");
 
-            if (find_sep_func == null)
-                throw new ArgumentNullException("find_sep_func must not be null");
-
             long start = 0,end = 0;
             if (find_sep_func == null)
             {
@@ -1132,6 +1129,9 @@ namespace FooEditEngine
             }
             else
             {
+                if (find_sep_func == null)
+                    throw new ArgumentNullException("find_sep_func must not be null");
+
                 var t = this.GetSepartor(index, find_sep_func);
                 if (t == null)
                     return;
