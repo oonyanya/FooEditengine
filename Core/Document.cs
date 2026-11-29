@@ -1425,47 +1425,29 @@ namespace FooEditEngine
 
             try
             {
-                //UIスレッドのやつを呼ぶ可能性がある
-                await LoadAsyncCore(fs, encoding, tokenSource);
+                this.Clear();
+                if (file_size > 0)
+                    this.buffer.Allocate(file_size);
+
+                var linefeedtype = await this.LayoutLines.LoadAndBuildLine(this.buffer, fs, encoding, tokenSource, file_size, buffer_size);
+
+                if (this.PerformLayouted != null)
+                    this.PerformLayouted(this, null);
+
+                this.NewLine = linefeedtype;
+            }
+            catch
+            {
+                this.LayoutLines.Clear();
+                this.NewLine = string.Empty;
             }
             finally
             {
-                this.PerformLayout(true);
-
-                long analyzeLength = PreloadLength;
-                if (analyzeLength > this.Length)
-                    analyzeLength = this.Length;
-
-                string linefeed;
-                this._LayoutLines.UpdateLayoutLine(0, 0, analyzeLength, false, out linefeed);
-
-                this.NewLine = linefeed;
-
                 if (this.LoadProgress != null)
                 {
                     this.LoadProgress(this, new ProgressEventArgs(ProgressState.Complete));
                 }
             }
-        }
-
-        async Task LoadAsyncCore(Stream fs,Encoding encoding, CancellationTokenSource tokenSource = null, long file_size = -1, int buffer_size = -1)
-        {
-            this.Clear();
-            if (file_size > 0)
-                this.buffer.Allocate(file_size);
-
-            await this.StringBuffer.LoadAsync(fs, encoding, async (str) => {
-                if (tokenSource != null)
-                    tokenSource.Token.ThrowIfCancellationRequested();
-
-#if TEST_ASYNC
-                DebugLog.WriteLine("waiting now");
-                await Task.Delay(100).ConfigureAwait(false);
-#else
-                await Task.Delay(0).ConfigureAwait(false);
-#endif
-                return true;
-            },buffer_size);
         }
 
         /// <summary>
@@ -1691,14 +1673,9 @@ namespace FooEditEngine
                 case UpdateType.RebuildLayout:
                     {
                         this._LayoutLines.Clear();
-                        long analyzeLength = PreloadLength;
-                        if (analyzeLength > this.Length)
-                            analyzeLength = this.Length;
-
                         string linefeed;
-                        this._LayoutLines.UpdateLayoutLine(0, 0, analyzeLength, false, out linefeed);
+                        this._LayoutLines.UpdateLayoutLine(0, 0, this.Length, false, out linefeed);
                         this.NewLine = linefeed;
-                        long fetchedLength = this._LayoutLines.FetchLineWithoutEventFromAlreadyLoaded(CaretPostion.row);
 
                         break;
                     }

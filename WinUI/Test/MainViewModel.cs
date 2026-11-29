@@ -92,7 +92,6 @@ namespace Test
         {
             if (row > this.CurrentDocument.LayoutLines.Count - 1)
                 return;
-            this.CurrentDocument.LayoutLines.FetchLine(row);
             this.CurrentDocument.CaretPostion = new TextPoint(row, 0);
             this.CurrentDocument.RequestRedraw();
         }

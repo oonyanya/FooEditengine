@@ -8,15 +8,17 @@
 
 You should have received a copy of the GNU General Public License along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
+using FooProject.Collection;
+using FooProject.Collection.DataStore;
 using System;
+using System.Text;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
-using FooProject.Collection;
-using FooProject.Collection.DataStore;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace FooEditEngine
 {
@@ -658,6 +660,61 @@ namespace FooEditEngine
             return (addedDummyLine ? 1 : 0) + newLines.Count - removeCount;
         }
 
+        internal async Task<string> LoadAndBuildLine(StringBufferBase StringBuffer, Stream fs,  System.Text.Encoding encoding, CancellationTokenSource tokenSource = null, long file_size = -1, int buffer_size = -1)
+        {
+            this._Lines.Clear();
+
+            LineAnalyzer analyzer = new LineAnalyzer();
+            var currentIndex = 0L;
+             var linefeedtype = string.Empty;
+
+            await StringBuffer.LoadAsync(fs, encoding, async (str) => {
+                if (tokenSource != null)
+                    tokenSource.Token.ThrowIfCancellationRequested();
+
+                foreach (var range in analyzer.EnumrateLines(str.Slice(0, str.Count), currentIndex, Document.MaximumLineLength))
+                {
+                    linefeedtype = string.Empty;
+                    long lineHeadIndex = range.LineHeadIndex;
+                    long lineLength = range.Length;
+                    bool hasNewLine = range.LineFeed != string.Empty;
+                    if (hasNewLine)
+                        linefeedtype = range.LineFeed;
+                    LineToIndexTableData result = new LineToIndexTableData(lineHeadIndex, lineLength, hasNewLine, false, null);
+                    this._Lines.Add(result);
+                }
+                currentIndex += str.Count;
+
+#if TEST_ASYNC
+                DebugLog.WriteLine("waiting now");
+                await Task.Delay(100).ConfigureAwait(false);
+#else
+                await Task.Delay(0).ConfigureAwait(false);
+#endif
+                return true;
+            }, buffer_size);
+
+            var last_result = analyzer.Complate();
+            if (last_result != null)
+            {
+                var range = last_result.Value;
+                long lineHeadIndex = range.LineHeadIndex;
+                long lineLength = range.Length;
+                bool hasNewLine = range.LineFeed != string.Empty;
+                if (hasNewLine)
+                    linefeedtype = range.LineFeed;
+                LineToIndexTableData result = new LineToIndexTableData(lineHeadIndex, lineLength, hasNewLine, false, null);
+                this._Lines.Add(result);
+            }
+
+            bool addedDummyLine = this.AddDummyLine();
+
+            foreach (var generator in this._generators)
+                generator.Update(this.Document, 0, this.Document.Length, 0);
+
+            return linefeedtype;
+        }
+
         IList<LineToIndexTableData> CreateLineList(long index, long length, out string linefeedtype, bool setdirtyflag = false, int lineLimitLength = -1)
         {
             long startIndex = index;
@@ -838,95 +895,6 @@ namespace FooEditEngine
                 data.Content[index] = fn(data.Content[index]);
                 data.NotifyWriteContent();
             }
-        }
-
-        /// <summary>
-        /// レイアウト行の構築が必要かどうか確認する
-        /// </summary>
-        /// <param name="row">行</param>
-        /// <returns>行の構築が必要なら真を返す。そうでなければ、偽を返す。</returns>
-        public bool IsRequireFetchLine(int row,int col)
-        {
-            int lastRow = this.collection.Count - 1;
-            long LineHeadIndex = this.GetLongIndexFromLineNumber(lastRow);
-            long Length = this.GetLengthFromLineNumber(lastRow);
-            if (row >= lastRow)
-            {
-                if (LineHeadIndex + Length >= this.Document.Length)
-                {
-                    return false;
-                }
-                return true;
-            }
-            if (LineHeadIndex + Length < this.Document.Length && col >= Length)
-            {
-                return true;
-            }
-            else
-            {
-                return false;
-            }
-        }
-
-        /// <summary>
-        /// 指定された行までレイアウト行を構築します
-        /// </summary>
-        /// <param name="row">行</param>
-        public void FetchLine(int row)
-        {
-            long startIndex = this.GetLongIndexFromLineNumber(this.collection.Count - 1);
-            long totalAnayzedLength = FetchLineWithoutEventFromAlreadyLoaded(row);
-            this.Document.FireUpdate(
-                new DocumentUpdateEventArgs(UpdateType.BuildLayout,
-                startIndex,
-                0,
-                totalAnayzedLength));
-        }
-
-        /// <summary>
-        /// ドキュメントの終わりまでレイアウト行を構築する
-        /// </summary>
-        public void FetchAllLine()
-        {
-            int lastRow = this.collection.Count - 1;
-            long LineHeadIndex = this.GetLongIndexFromLineNumber(lastRow);
-            long Length = this.GetLengthFromLineNumber(lastRow);
-            if (LineHeadIndex + Length >= this.Document.Length)
-            {
-                return;
-            }
-            long analyzeStartIndex = LineHeadIndex + Length;
-            long analyzeLength = Document.Length - analyzeStartIndex;
-            var totalAnayzedLength = this.UpdateLayoutLine(analyzeStartIndex, 0, analyzeLength, false);
-            this.Document.FireUpdate(
-                new DocumentUpdateEventArgs(UpdateType.BuildLayout,
-                LineHeadIndex,
-                0,
-                totalAnayzedLength));
-        }
-
-        internal long FetchLineWithoutEventFromAlreadyLoaded(int row)
-        {
-            long totalAnalyzedLength = 0;
-            while (row >= this._Lines.Count - 1)
-            {
-                //直接最終行を取得すると後々おかしくなる
-                int lastRow = this.collection.Count - 1;
-                long LineHeadIndex = this.GetLongIndexFromLineNumber(lastRow);
-                long Length = this.GetLengthFromLineNumber(lastRow);
-                if (LineHeadIndex + Length >= this.Document.Length)
-                {
-                    return 0;
-                }
-                long analyzeStartIndex = LineHeadIndex + Length;
-                long analyzeLength = Document.LazyloadLength;
-                long documentLength = this.Document.Length;
-                if (analyzeStartIndex + analyzeLength > documentLength)
-                    analyzeLength = documentLength - analyzeStartIndex;
-                this.UpdateLayoutLine(analyzeStartIndex, 0, analyzeLength, false);
-                totalAnalyzedLength += analyzeLength;
-            }
-            return totalAnalyzedLength;
         }
 
         /// <summary>

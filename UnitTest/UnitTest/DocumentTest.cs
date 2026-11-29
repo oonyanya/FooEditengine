@@ -759,13 +759,9 @@ namespace UnitTest
 
             LineToIndexTableData lineData;
             bool result = doc.LayoutLines.TryGetRaw(20, out lineData);
-            Assert.AreEqual(false, result);
-            Assert.AreEqual(null, lineData);
+            Assert.AreEqual(true, result);
 
             doc.Append("a\nb\nc");
-            Assert.AreEqual(true, doc.LayoutLines.IsRequireFetchLine(23, 0));
-            doc.LayoutLines.FetchLine(23);
-            Assert.AreEqual(false, doc.LayoutLines.IsRequireFetchLine(23, 0));
             Assert.AreEqual("a\n", doc.LayoutLines[20]);
             Assert.AreEqual("c", doc.LayoutLines[22]);
 
@@ -778,13 +774,9 @@ namespace UnitTest
             doc.PerformLayout(false);
 
             result = doc.LayoutLines.TryGetRaw(20, out lineData);
-            Assert.AreEqual(false, result);
-            Assert.AreEqual(null, lineData);
+            Assert.AreEqual(true, result);
 
             doc.Append("a\rb\rc");
-            Assert.AreEqual(true, doc.LayoutLines.IsRequireFetchLine(23, 0));
-            doc.LayoutLines.FetchLine(23);
-            Assert.AreEqual(false, doc.LayoutLines.IsRequireFetchLine(23, 0));
             Assert.AreEqual("a\r", doc.LayoutLines[20]);
             Assert.AreEqual("c", doc.LayoutLines[22]);
 
@@ -797,13 +789,9 @@ namespace UnitTest
             doc.PerformLayout(false);
 
             result = doc.LayoutLines.TryGetRaw(20, out lineData);
-            Assert.AreEqual(false, result);
-            Assert.AreEqual(null, lineData);
+            Assert.AreEqual(true, result);
 
             doc.Append("a\r\nb\r\nc");
-            Assert.AreEqual(true, doc.LayoutLines.IsRequireFetchLine(23, 0));
-            doc.LayoutLines.FetchLine(23);
-            Assert.AreEqual(false, doc.LayoutLines.IsRequireFetchLine(23, 0));
             Assert.AreEqual("a\r\n", doc.LayoutLines[20]);
             Assert.AreEqual("c", doc.LayoutLines[22]);
         }
@@ -919,7 +907,6 @@ namespace UnitTest
                 doc.Append("this is a pen\n");
             }
 
-            doc.LayoutLines.FetchLine(ADD_COUNT);
             doc.SetCaretPostionWithoutEvent(ADD_COUNT - 1, 0, false);
 
             doc.ReplaceAll2("is", "aaa");
@@ -1206,7 +1193,6 @@ namespace UnitTest
 
             var layoutLines = doc.LayoutLines;
             bool[] line_end_list = new bool[] {false, false, true, false, false, true};
-            layoutLines.FetchLine(line_end_list.Length + 1);    //そもそも行が存在しない可能性がある
             Assert.AreEqual(line_end_list.Length + 1, layoutLines.Count);
             for (int i = 0; i < line_end_list.Length; i++) {
                 var raw_line = layoutLines.GetRaw(i);
@@ -1456,7 +1442,6 @@ namespace UnitTest
                 ms = new System.IO.MemoryStream(store);
                 System.IO.StreamReader sr = new System.IO.StreamReader(ms);
                 await doc.LoadAsync(sr.BaseStream,sr.CurrentEncoding,null,-1, BUFFER_SIZE);
-                doc.LayoutLines.FetchAllLine();
                 sr.Close();
 
                 //Document.MaximumLineLengthを超えてる行が二つある

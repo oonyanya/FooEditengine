@@ -58,7 +58,6 @@ namespace UnitTest
             view.PageBound = new Rectangle(0, 0, 50, 4 * DummyTextLayout.TestLineHeight);
             render.MaximumLineLength = 5;
             doc.PerformLayout(false);
-            doc.LayoutLines.FetchLine(TestLineCount);
 
             result = view.GetTextPointFromPostion(new Point(0, 0), TextPointSearchRange.Full);
             Assert.AreEqual(0, result.row);
@@ -96,7 +95,6 @@ namespace UnitTest
             doc.Clear();
             doc.Append(TestText);
             doc.PerformLayout(false);
-            doc.LayoutLines.FetchLine(TestLineCount);
             view.CalculateLineCountOnScreen();
 
             var result = view.GetRectFromIndex(0,20,20);

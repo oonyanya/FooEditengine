@@ -439,42 +439,9 @@ namespace FooEditEngine
                 srcRow = 0;
             if (this.View.TryScroll(0, srcRow))
                 return;
-            this.Document.LayoutLines.FetchAllLine();
             this.Document.SetCaretPostionWithoutEvent(this.View.LayoutLines.Count - 1, 0);
             this.View.AdjustCaretAndSrc();
             this.SelectWithMoveCaret(isSelected);
-        }
-
-        /// <summary>
-        /// 行の読み取りが必要かどうか取得する
-        /// </summary>
-        /// <param name="dir">方向</param>
-        /// <param name="delta">移動量</param>
-        /// <param name="is_ignore_scrool_noti">スクロールに必要な最低量を超えていなくても必要かどうか判定したいなら、真。そうでないなら、偽を指定する。</param>
-        /// <returns></returns>
-        public (bool isRequire, int need_row_count) IsRequireFetchLine(ScrollDirection dir, double delta, bool is_ignore_scrool_noti = true)
-        {
-            if (dir == ScrollDirection.Left || dir == ScrollDirection.Right)
-            {
-                return (false,0);
-            }
-
-            if (is_ignore_scrool_noti)
-            {
-                double lineHeight = this.View.render.emSize.Height * this.View.render.LineEmHeight;
-                int numRow = (int)(delta / lineHeight);
-                if (this.View.LayoutLines.IsRequireFetchLine(this.Document.Src.Row + numRow, 0))
-                    return (true, this.Document.Src.Row + numRow);
-            }
-            else if (totalDelta > this.View.ScrollNoti)
-            {
-                double lineHeight = this.View.render.emSize.Height * this.View.render.LineEmHeight;
-                int numRow = (int)(totalDelta / lineHeight);
-                int needRowCount = this.View.LineCountOnScreenWithInVisible + numRow;
-                if (this.View.LayoutLines.IsRequireFetchLine(this.Document.Src.Row + needRowCount, 0))
-                    return (true, needRowCount);
-            }
-            return (false,0);
         }
 
         /// <summary>
@@ -501,7 +468,6 @@ namespace FooEditEngine
             {
                 double lineHeight = this.View.render.emSize.Height * this.View.render.LineEmHeight;
                 int numRow = (int)(totalDelta / lineHeight);
-                this.Document.LayoutLines.FetchLine(this.Document.Src.Row + numRow);
                 this.Scroll(dir, numRow, isSelected, withCaret);
                 totalDelta = 0;
             }
