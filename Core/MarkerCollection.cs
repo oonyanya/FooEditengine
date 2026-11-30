@@ -354,11 +354,11 @@ namespace FooEditEngine
         /// </summary>
         public event EventHandler Updated;
 
-        internal void Initalize(int id)
+        internal void Initalize(int id, long length = 0)
         {
 #if USE_RLE_MAERKER_ON_IME
             var markers = new MarkerRleCollection();
-            markers.AddOrInsert(Marker.Create(0, 0, HilightType.None));
+            markers.AddOrInsert(Marker.Create(0, length, HilightType.None));
             this.collection.Add(id, markers);
 #else
             if(id == MarkerIDs.IME)
@@ -369,7 +369,7 @@ namespace FooEditEngine
             else
             {
                 var markers = new MarkerRleCollection();
-                markers.AddOrInsert(Marker.Create(0, 0, HilightType.None));
+                markers.AddOrInsert(Marker.Create(0, length, HilightType.None));
                 this.collection.Add(id, markers);
             }
 #endif

@@ -255,10 +255,7 @@ namespace FooEditEngine
             this.ChangeFireUpdateEvent += new EventHandler((s, e) => { });
             this.PropertyChanged += new PropertyChangedEventHandler((s, e) => { });
             this.NewLine = Environment.NewLine;
-            this.Markers = new MarkerCollection();
-            this.Markers.Initalize(MarkerIDs.Defalut);
-            this.Markers.Initalize(MarkerIDs.URL);
-            this.Markers.Initalize(MarkerIDs.IME);
+            this.InitalizeMarker();
             this.UndoManager = new UndoManager();
             this._SyntanInfoCollecton = new RangeCollection<SyntaxInfo>();
             this._LayoutLines = new LineToIndexTable(this, this.buffer);
@@ -273,6 +270,16 @@ namespace FooEditEngine
             this.AutoIndentHook += (s, e) => { };
             this.LineBreakChanged += (s, e) => { };
             this.Dirty = false;
+        }
+
+        void InitalizeMarker()
+        {
+            if(this.Markers == null)
+                this.Markers = new MarkerCollection();
+
+            this.Markers.Initalize(MarkerIDs.Defalut, this.Length);
+            this.Markers.Initalize(MarkerIDs.URL, this.Length);
+            this.Markers.Initalize(MarkerIDs.IME, this.Length);
         }
 
         void WacthDogPattern_Updated(object sender, EventArgs e)
@@ -1426,6 +1433,8 @@ namespace FooEditEngine
             try
             {
                 this.Clear();
+                this.Markers.Clear();
+
                 if (file_size > 0)
                     this.buffer.Allocate(file_size);
 
@@ -1435,6 +1444,7 @@ namespace FooEditEngine
                     this.PerformLayouted(this, null);
 
                 this.NewLine = linefeedtype;
+                this.InitalizeMarker();
             }
             catch
             {
