@@ -226,15 +226,16 @@ namespace FooEditEngine
             this.buf.Clear();
         }
 
-        protected virtual IComposableList<char> CreateList(OnLoadAsyncResult<IEnumerable<char>> load_result, int read_count)
+        protected async virtual Task<IComposableList<char>> CreateList(int read_count, Func<Memory<char>,Task<int>> fn)
         {
-            var str = new FixedList<char>(read_count, read_count);
-            str.AddRange(load_result.Value);
+            var new_array = new char[read_count];
+            var actual_count = await fn(new_array.AsMemory());
+            var str = new FixedList<char>(new_array, actual_count);
 
             return str;
         }
 
-        protected virtual IPinableContainer<IComposableList<char>> CreatePin(IComposableList<char> list, OnLoadAsyncResult<IEnumerable<char>> load_result)
+        protected virtual IPinableContainer<IComposableList<char>> CreatePin(IComposableList<char> list,long index, int read_bytes)
         {
             var pinableContent = this.buf.CustomBuilder.DataStore.CreatePinableContainer(list);
             return pinableContent;
@@ -246,14 +247,24 @@ namespace FooEditEngine
 
             long left_load_len = load_len_bytes;
             while (left_load_len == -1 || left_load_len >= 0) {
-                var readResult = await reader.LoadAsync(this.buf.BlockSize);
-                if (readResult.Value == null)
+
+                long read_index = 0;
+                int read_bytes = 0;
+
+                var str = await CreateList(this.buf.BlockSize, async (memory) =>
+                {
+                    var result = await reader.LoadAsync(this.buf.BlockSize, memory);
+                    read_index = result.index;
+                    read_bytes = result.totalConvertedBytes;
+
+                    return result.totalConvertedChars;
+                });
+
+                if (read_bytes == 0)
                     break;
 
-                if(left_load_len >= 0)
-                    left_load_len -= readResult.ReadBytes;
-
-                var str = CreateList(readResult,this.buf.BlockSize);
+                if (left_load_len >= 0)
+                    left_load_len -= read_bytes;
 
                 if (action_async != null)
                 {
@@ -262,7 +273,7 @@ namespace FooEditEngine
                         break;
                 }
 
-                var pinableContent = this.CreatePin(str,readResult);
+                var pinableContent = this.CreatePin(str, read_index, read_bytes);
 
                 using (await this.GetWriterLockAsync())
                 {
@@ -444,17 +455,17 @@ namespace FooEditEngine
             buf.CustomBuilder.DataStore = this.readOnlyCharDataStore;
         }
 
-        protected override IComposableList<char> CreateList(OnLoadAsyncResult<IEnumerable<char>> load_result, int read_count)
+        protected async override Task<IComposableList<char>> CreateList(int read_count, Func<Memory<char>, Task<int>> fn)
         {
-            var str = new ReadOnlyComposableList<char>(load_result.Value);
+            var array = new char[read_count];
+            var actual_count = await fn(array.AsMemory());
+            var str = new ReadOnlyComposableList<char>(array, actual_count);
             return str;
         }
 
-        protected override IPinableContainer<IComposableList<char>> CreatePin(IComposableList<char> list,OnLoadAsyncResult<IEnumerable<char>> load_result)
+        protected override IPinableContainer<IComposableList<char>> CreatePin(IComposableList<char> list, long index, int read_bytes)
         {
-            var newResult = OnLoadAsyncResult<IComposableList<char>>.Create(list, load_result);
-
-            var pinableContent = this.readOnlyCharDataStore.Load(newResult);
+            var pinableContent = this.readOnlyCharDataStore.Load(list,index,read_bytes);
 
             return pinableContent;
         }
